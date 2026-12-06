@@ -10,6 +10,7 @@ mod organize;
 mod state; // Add state module
 pub mod disk;
 pub mod reconcile;
+pub mod devclean;
 
 use state::AppState; // Import AppState
 use tauri_plugin_shell::ShellExt;
@@ -308,6 +309,10 @@ pub fn run() {
             reconcile::deep_verify_folder,
             reconcile::seed_catalog_from_reconcile,
             reconcile::eject_volume,
+            // Developer cache cleanup
+            devclean::scan_dev_caches,
+            devclean::clean_dev_caches,
+            devclean::default_project_roots,
             // Catalog commands
             catalog::get_catalog_path,
             catalog::get_catalog_stats,

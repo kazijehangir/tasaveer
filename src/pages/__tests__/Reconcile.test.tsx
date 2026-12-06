@@ -7,6 +7,7 @@ import { load } from "@tauri-apps/plugin-store";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useReconcileStore } from "../../store/reconcileStore";
+import { useDevCleanStore } from "../../store/devCleanStore";
 
 const mockLoad = vi.mocked(load);
 const mockInvoke = invoke as Mock;
@@ -23,6 +24,8 @@ const renderReconcile = () => {
 describe("Reconcile Page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+
+    useDevCleanStore.setState({ view: "archive", projectRoots: ["/h/dev"], report: null });
 
     // Reset store state between tests
     useReconcileStore.setState({
@@ -168,5 +171,13 @@ describe("Reconcile Page", () => {
 
     // Modal should be visible
     expect(screen.getByText("Confirm Trashing Local Files")).toBeInTheDocument();
+  });
+
+  it("switches to the Developer Caches view", async () => {
+    renderReconcile();
+    expect(screen.getByText(/Laptop Staging/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "Developer Caches" }));
+    expect(screen.queryByText(/Laptop Staging/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Project folders to search/)).toBeInTheDocument();
   });
 });

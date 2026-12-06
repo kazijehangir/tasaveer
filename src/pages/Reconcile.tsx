@@ -22,6 +22,8 @@ import {
   ensureReconcileListeners,
   ReconcileReport
 } from "../store/reconcileStore";
+import { useDevCleanStore } from "../store/devCleanStore";
+import { DevCaches } from "./DevCaches";
 
 export function Reconcile() {
   const {
@@ -52,6 +54,7 @@ export function Reconcile() {
   const [ejecting, setEjecting] = useState(false);
 
   const logsEndRef = useRef<HTMLDivElement>(null);
+  const { view, setView } = useDevCleanStore();
 
   useEffect(() => {
     const loadSettings = async () => {
@@ -307,11 +310,13 @@ export function Reconcile() {
             Free Local Space
           </h1>
           <p className="text-sm text-text-muted mt-1">
-            Compare local working files against Google Drive backups to safely reclaim disk space.
+            {view === "archive"
+              ? "Compare local working files against Google Drive backups to safely reclaim disk space."
+              : "Reclaim space from iOS and Android build caches, simulators and emulators."}
           </p>
         </div>
 
-        {report && !isBusy && (
+        {view === "archive" && report && !isBusy && (
           <button
             onClick={triggerSeedCatalog}
             className="btn-secondary flex items-center gap-2"
@@ -322,6 +327,30 @@ export function Reconcile() {
         )}
       </div>
 
+      {/* View switcher */}
+      <div role="tablist" className="inline-flex p-1 rounded-lg bg-surface-secondary border border-border">
+        {([
+          ["archive", "Photo Archive"],
+          ["dev", "Developer Caches"],
+        ] as const).map(([id, label]) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={view === id}
+            onClick={() => setView(id)}
+            className={`px-4 py-1.5 rounded-md text-sm font-medium transition ${
+              view === id ? "bg-primary-500/15 text-primary-500 shadow-sm" : "text-text-muted hover:text-text-main"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {view === "dev" ? (
+        <DevCaches />
+      ) : (
+      <>
       {/* Path configuration card */}
       <div className="glass-card p-6 space-y-4">
         <h2 className="text-lg font-semibold flex items-center gap-2">
@@ -522,15 +551,15 @@ export function Reconcile() {
           </div>
 
           <div className="grid grid-cols-3 gap-4 pt-2 text-center">
-            <div className="bg-surface-secondary/40 p-3 rounded-lg border border-border-main/10">
+            <div className="bg-surface-secondary/40 p-3 rounded-lg border border-border">
               <span className="text-xs text-text-muted block">Total Files on SD</span>
               <span className="text-xl font-bold text-text-main">{report.sd_total_files}</span>
             </div>
-            <div className="bg-surface-secondary/40 p-3 rounded-lg border border-border-main/10">
+            <div className="bg-surface-secondary/40 p-3 rounded-lg border border-border">
               <span className="text-xs text-text-muted block">Archived to Drive</span>
               <span className="text-xl font-bold text-green-400">{report.sd_archived_files}</span>
             </div>
-            <div className="bg-surface-secondary/40 p-3 rounded-lg border border-border-main/10">
+            <div className="bg-surface-secondary/40 p-3 rounded-lg border border-border">
               <span className="text-xs text-text-muted block">Pending Backup</span>
               <span className={`text-xl font-bold ${report.sd_pending_files === 0 ? "text-green-400" : "text-red-400"}`}>
                 {report.sd_pending_files}
@@ -555,12 +584,12 @@ export function Reconcile() {
       {/* Folder breakdowns */}
       {report && report.folders.length > 0 && (
         <div className="glass-card overflow-hidden">
-          <div className="px-6 py-4 border-b border-border-main/20 bg-surface-secondary/40 flex justify-between items-center">
+          <div className="px-6 py-4 border-b border-border bg-surface-secondary/40 flex justify-between items-center">
             <h2 className="font-semibold text-lg">Folder Breakdown</h2>
             <span className="text-xs text-text-muted">{report.folders.length} folders scanned</span>
           </div>
 
-          <div className="divide-y divide-border-main/10">
+          <div className="divide-y divide-border">
             {report.folders.map((folder) => {
               const isExpanded = expandedFolders[folder.folder];
               const folderFiles = report.files.filter(
@@ -606,7 +635,7 @@ export function Reconcile() {
                         <div className="text-sm font-semibold text-green-400">
                           {formatSize(folder.safe_to_free_bytes)}
                         </div>
-                        <div className="text-xxs text-text-muted">
+                        <div className="text-[11px] text-text-muted">
                           {folder.safe_to_free_count} safe
                         </div>
                       </div>
@@ -616,7 +645,7 @@ export function Reconcile() {
                         <div className="text-sm font-semibold text-red-400">
                           {formatSize(folder.at_risk_bytes)}
                         </div>
-                        <div className="text-xxs text-text-muted">
+                        <div className="text-[11px] text-text-muted">
                           {folder.at_risk_count} at risk
                         </div>
                       </div>
@@ -673,7 +702,7 @@ export function Reconcile() {
                     <div className="px-6 pb-4 bg-surface-secondary/20 overflow-x-auto">
                       <table className="w-full text-left border-collapse mt-2">
                         <thead>
-                          <tr className="border-b border-border-main/10 text-xxs uppercase tracking-wider text-text-muted">
+                          <tr className="border-b border-border text-[11px] uppercase tracking-wider text-text-muted">
                             <th className="py-2 pl-3">Relative Path</th>
                             <th className="py-2">File Size</th>
                             <th className="py-2">On Laptop</th>
@@ -682,28 +711,28 @@ export function Reconcile() {
                             <th className="py-2">Verdict</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-border-main/5 text-xs">
+                        <tbody className="divide-y divide-border text-xs">
                           {folderFiles.map((file) => {
                             let badge = (
-                              <span className="px-2 py-0.5 rounded text-xxs font-medium bg-red-500/15 text-red-400">
+                              <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-red-500/15 text-red-400">
                                 At Risk
                               </span>
                             );
                             if (file.classification === "SafeToFree") {
                               badge = (
-                                <span className="px-2 py-0.5 rounded text-xxs font-medium bg-green-500/15 text-green-400">
+                                <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-green-500/15 text-green-400">
                                   Safe to Free
                                 </span>
                               );
                             } else if (file.classification === "DriveOnly") {
                               badge = (
-                                <span className="px-2 py-0.5 rounded text-xxs font-medium bg-blue-500/15 text-blue-400">
+                                <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-blue-500/15 text-blue-400">
                                   Drive Only
                                 </span>
                               );
                             } else if (file.classification === "SdOnly") {
                               badge = (
-                                <span className="px-2 py-0.5 rounded text-xxs font-medium bg-purple-500/15 text-purple-400">
+                                <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-purple-500/15 text-purple-400">
                                   SD Only
                                 </span>
                               );
@@ -711,7 +740,7 @@ export function Reconcile() {
 
                             return (
                               <tr key={file.rel_path} className="hover:bg-surface-hover/10">
-                                <td className="py-2.5 pl-3 font-mono text-xxs text-text-main truncate max-w-md">
+                                <td className="py-2.5 pl-3 font-mono text-[11px] text-text-main truncate max-w-md">
                                   {file.rel_path}
                                 </td>
                                 <td className="py-2.5 text-text-muted">
@@ -760,7 +789,7 @@ export function Reconcile() {
             <ShieldCheck className="w-5 h-5 text-green-400" />
             Deep Verification Results
           </h2>
-          <div className="max-h-60 overflow-y-auto border border-border-main/10 rounded divide-y divide-border-main/10">
+          <div className="max-h-60 overflow-y-auto border border-border rounded divide-y divide-border">
             {deepVerifyResults.map((r, i) => (
               <div key={i} className="p-3 text-xs flex justify-between items-center hover:bg-surface-hover/10">
                 <span className="font-mono">{r.rel_path}</span>
@@ -825,7 +854,7 @@ export function Reconcile() {
                 ></div>
               </div>
               {progress.currentFile && (
-                <div className="text-xxs text-text-muted font-mono truncate">
+                <div className="text-[11px] text-text-muted font-mono truncate">
                   Current file: {progress.currentFile}
                 </div>
               )}
@@ -833,7 +862,7 @@ export function Reconcile() {
           )}
 
           {/* Logs */}
-          <div className="h-60 bg-surface-secondary/40 border border-border-main/10 rounded-lg p-4 font-mono text-xs overflow-y-auto space-y-1.5">
+          <div className="h-60 bg-surface-secondary/40 border border-border rounded-lg p-4 font-mono text-xs overflow-y-auto space-y-1.5">
             {logs.map((log, index) => (
               <div key={index} className="text-text-muted leading-relaxed">
                 {log}
@@ -842,6 +871,9 @@ export function Reconcile() {
             <div ref={logsEndRef} />
           </div>
         </div>
+      )}
+
+      </>
       )}
 
       {/* Confirmation Modal — Delete */}

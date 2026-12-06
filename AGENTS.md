@@ -4,7 +4,7 @@ Canonical instructions for any AI agent (Claude, Gemini, Cursor, etc.) working i
 
 ## What Tasaveer is
 
-A **Tauri v2 desktop app** (Rust backend + React 19 / TypeScript / Tailwind v4 frontend) for managing a local photo/video archive. Pipeline being built: **SD card → local folder (Lightroom working set) → Google Drive (archive backup) → Immich / Google Photos (sharing).** Today the shipped workflow is Ingest → Clean & Dedup → (Sync stub).
+A **Tauri v2 desktop app** (Rust backend + React 19 / TypeScript / Tailwind v4 frontend) for managing a local photo/video archive. Pipeline being built: **SD card → local folder (Lightroom working set) → Google Drive (archive backup) → Immich / Google Photos (sharing).** Today the shipped workflow is Ingest → Clean & Dedup → Free Space (photo-archive reconciliation + developer cache cleanup) → (Sync stub).
 
 ## Read this first
 
@@ -20,7 +20,7 @@ A **Tauri v2 desktop app** (Rust backend + React 19 / TypeScript / Tailwind v4 f
 ## Architecture & conventions
 
 ### Backend (Rust / Tauri v2)
-- `src-tauri/src/lib.rs` is the orchestration layer (`invoke_handler!`). Delegate logic to modules: `binaries`, `metadata`, `organize`, `dedup`, `catalog`, `state`, `exiftool_daemon`.
+- `src-tauri/src/lib.rs` is the orchestration layer (`invoke_handler!`). Delegate logic to modules: `binaries`, `metadata`, `organize`, `dedup`, `catalog`, `state`, `exiftool_daemon`, `reconcile`, `disk`, `devclean`.
 - **External binaries** (`exiftool`, `immich-go`, `czkawka`) are resolved via `binaries.rs` (`Prerequisite::discover`), preferring bundled sidecars, then PATH.
 - **Long-running ops must be cancellable**: register a token via `AppState` (`state.rs`), poll it in the loop, and emit progress with `app_handle.emit("<x>-progress", …)`. See `organize.rs::run_unified_ingest` as the reference pattern.
 - **Batch EXIF** goes through the persistent `SharedExifToolDaemon` (`-stay_open`) — never spawn exiftool per file in a loop.
@@ -41,7 +41,7 @@ A **Tauri v2 desktop app** (Rust backend + React 19 / TypeScript / Tailwind v4 f
 - **Run all tests after any change and fix failures**, even unrelated ones. Add tests for new logic.
   - Frontend: `npx vitest run` (tests in `__tests__/` beside the component); type check with `npx tsc --noEmit`.
   - Backend: `cd src-tauri && cargo test --lib` (in-file `#[cfg(test)]` modules; use `tempfile` for FS tests; `Catalog::open_at` for catalog tests).
-- Both suites must be green before committing. Current baseline: **93 Rust + 59 frontend**.
+- Both suites must be green before committing. Current baseline: **114 Rust + 104 frontend**.
 
 ## Commands
 ```bash
@@ -51,7 +51,11 @@ npx tsc --noEmit             # type check
 cd src-tauri && cargo test --lib   # rust tests
 ```
 
+## Versioning
+Date-based: `MAJOR = year − 2025`, `MINOR = month`, `PATCH = day` (2026-12-06 → `1.12.6`). Don't hand-edit versions — run `npm run version:date` (`scripts/set-version.mjs`), which updates `package.json`, `tauri.conf.json` and `Cargo.toml` together. `npm run build:app` stamps and builds; the release workflow stamps before `tauri-action`.
+
 ## Gotchas
 - **Never read/hash Google Drive placeholder files** — they're online-only (`blocks=0`); reading forces a full download. Use `fs::metadata` for size. (See `docs/HANDOFF.md` §3.3.)
 - Keep npm and Rust Tauri package versions on the same minor (a mismatch breaks `tauri dev`); prefer aligning npm to the pinned Rust crates over bumping the Rust crate.
+- **CI pins Rust 1.92.0** (`test.yml`, `release.yml`): Rust ≥ 1.100's new Cargo build-dir layout breaks `tauri-build` ≤ 2.8 sidecar copying (it replaces `target/debug/build/exiftool`, the `exiftool` crate's build dir). Don't switch back to `@stable` until tauri-build derives the target dir correctly.
 - App identifier: `dev.kazi.tasaveer`. Media extensions: `organize.rs::MEDIA_EXTENSIONS`.

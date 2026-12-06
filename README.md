@@ -59,4 +59,10 @@ npm run test:coverage      # frontend tests + coverage
 npx tsc --noEmit           # type check
 
 cargo test --manifest-path src-tauri/Cargo.toml --lib   # Rust tests
+
+npm run build:app          # stamp today's version + build Tasaveer.app (release)
 ```
+
+### Versioning
+
+Versions are date-based: `MAJOR = year − 2025`, `MINOR = month`, `PATCH = day` — a build on 2026-12-06 is **1.12.6**, on 2027-01-01 **2.1.1**. `npm run version:date` (or `node scripts/set-version.mjs [YYYY-MM-DD]`) writes it into `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`; `npm run build:app` and the GitHub release workflow run it before building.

@@ -2,7 +2,7 @@
 
 **Purpose of this doc:** Everything another AI agent needs to resume work on the SD-card-import / Google-Drive-backup initiative for Tasaveer. Covers what has shipped, the exact state of the repo, the next capability that was designed but **not yet built** (Backup Reconciliation), and the remaining roadmap.
 
-Last updated: 2026-07-11. Working tree was **clean** at handoff (all session work committed).
+Last updated: 2026-12-06.
 
 ---
 
@@ -22,6 +22,7 @@ The user (Jehangir, a Nikon shooter) is extending it into a full pipeline:
 | EXIF metadata | `src-tauri/src/metadata.rs` |
 | ExifTool daemon | `src-tauri/src/exiftool_daemon.rs` |
 | Dedup (czkawka) | `src-tauri/src/dedup.rs` |
+| Developer cache cleanup | `src-tauri/src/devclean.rs`, `src/pages/DevCaches.tsx`, `src/store/devCleanStore.ts` |
 | Cancellation tokens | `src-tauri/src/state.rs` |
 | Binary discovery | `src-tauri/src/binaries.rs` |
 | Ingest page | `src/pages/Ingest.tsx` |
@@ -33,17 +34,19 @@ The user (Jehangir, a Nikon shooter) is extending it into a full pipeline:
 ### Test / build commands
 ```bash
 # Frontend (from repo root)
-npx vitest run --reporter=dot        # 63 tests currently pass
+npx vitest run --reporter=dot        # 104 tests currently pass
 npx tsc --noEmit                     # type check, must be clean
 
 # Rust (from repo root OR src-tauri/)
-cd src-tauri && cargo test --lib     # 101 tests currently pass
+cd src-tauri && cargo test --lib     # 114 tests currently pass
 cargo check --lib                    # fast compile check
 
 # Run the app
 npm run tauri dev
 ```
-Both suites are green as of handoff: **101 Rust + 63 frontend**.
+Both suites are green as of handoff: **114 Rust + 104 frontend**.
+
+**Versioning**: date-based (`year−2025 . month . day`, e.g. 1.12.6 on 2026-12-06) via `scripts/set-version.mjs`; `npm run build:app` stamps + builds the release `.app`. Locally installed builds are ad-hoc signed — re-sign with `codesign --force --deep -s - /Applications/Tasaveer.app` after copying.
 
 ---
 
@@ -102,6 +105,19 @@ Fully implemented local staging, cloud backup, and SD card reconciliation pipeli
 - **Resolved Issue 17 (Metadata Fixer Select All)**: Added a "Select All Fixable" / "Deselect All" button in the Dates Fixer metadata scanner to bulk-select all items resolved from filenames. Added full unit tests in `Clean.test.tsx`.
 - **Resolved Issue 20 (Broken Similar Images Preview)**: Enabled the `assetProtocol` in `src-tauri/tauri.conf.json` (with `$HOME/**` path scope) and set a strict Content Security Policy allowing the `asset:` scheme. Added the `protocol-asset` compiler feature in `Cargo.toml`. This allows local file previews in the WebView via `convertFileSrc`.
 - **Identified already resolved issues**: Confirmed `Issue 15` (ingest progress bar), `Issue 13` (NEF raw support), and `Issue 14` (video importing support) are already implemented and working.
+
+### Developer Caches cleanup (shipped)
+Second tab ("Developer Caches") on the **Free Space** page (`Reconcile.tsx` switches between "Photo Archive" and `DevCaches.tsx`; tab state lives in `devCleanStore.view`).
+- **Backend (`src-tauri/src/devclean.rs`)**: `scan_dev_caches(project_roots, operation_id)`, `clean_dev_caches(targets, permanent, operation_id)`, `default_project_roots()`. Progress on `devclean-progress`; cancellable via `AppState`; work runs in `spawn_blocking`.
+- **What it finds**: Xcode DerivedData (per project), Archives (per `.xcarchive`), Device Support, SwiftUI Previews, Xcode/CoreSimulator caches, CocoaPods/Carthage/SwiftPM caches; iOS simulators (via `xcrun simctl list -j`, flags devices whose runtime is gone); Gradle caches / wrapper dists / daemon logs; `~/.android/cache`; AVDs (with their companion `.ini`); SDK system images (flagged "Used by: <AVD>" from each AVD's `config.ini`); npm/Yarn/Homebrew caches; and project build outputs under the user's project folders (`build/`+`build.gradle`, `.gradle/`, `.cxx/`, `Pods/`+`Podfile`, `build/`/`DerivedData/` next to an `.xcodeproj`, `.build/`+`Package.swift`). Walk skips `node_modules`, `.git`, `Library` (Unity), other hidden dirs.
+- **Safety**: items are only ever *children* of fixed cache roots, or dirs matching a project build rule. `validate_target` re-checks every path on the backend (normalised, under `$HOME`, exact parent = known root, or rule match; simulators need a valid UDID + matching Devices path). Items are `Safe` or `Caution` (Archives, AVDs, used system images, available simulators, Pods). Default is Move to Trash; "Delete permanently" is opt-in in the confirm dialog. Simulators are always removed with `xcrun simctl delete`. Sizes are on-disk blocks, no symlink following, hard links counted once.
+- Project folders persist in `settings.json` under `devProjectRoots` (default: existing `~/dev`, `~/Developer`, `~/Projects`, …).
+- Running Xcode / Simulator / Android Studio / Gradle daemon are detected with `pgrep` and shown as warnings.
+- Flutter projects: `build/` and `.dart_tool/` next to `pubspec.yaml` are grouped under Android project builds.
+- **More sources (beyond mobile)**: Unity `Library/` (only when next to `Assets/` + `ProjectSettings/`; Caution), Rust `target/` (next to `Cargo.toml`), `node_modules/` (Caution) and `.next/.nuxt/.turbo/...` (next to `package.json`), uv/pip caches, Playwright/Puppeteer browsers, `~/Library/Logs`. The project walker classifies a dir *before* applying `SKIP_DIRS`, so a matched `node_modules`/`Library` is listed but never descended into.
+- **Tool-managed items** (always permanent, never Trash): simulators (`xcrun simctl delete`), simulator runtimes (`xcrun simctl runtime list -j` → `simctl runtime delete <uuid>`; flagged with how many simulators use each), Apple `container` (`container prune`, `container image prune --all`; needs `container system start`; sizes are upper bounds from `~/Library/Application Support/com.apple.container`). See `tool_command()`; tests inject the runner.
+- Not covered on purpose: Steam, LM Studio models, app data in `Application Support`, swap / Time Machine snapshots.
+- **UI fixes made alongside**: `.animate-fade-in` no longer uses `forwards` (a lingering transform was making the layout wrapper the containing block for `position: fixed` modals, so they rendered off-screen on long pages). `text-xxs` / `border-border-main/*` aren't real Tailwind tokens (use `text-[11px]`, `border-border`); fixed in `Reconcile.tsx` + `DevCaches.tsx`, **still present in `Settings.tsx`**.
 
 ---
 
