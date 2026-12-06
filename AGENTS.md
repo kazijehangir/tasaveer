@@ -57,4 +57,5 @@ Date-based: `MAJOR = year − 2025`, `MINOR = month`, `PATCH = day` (2026-12-06 
 ## Gotchas
 - **Never read/hash Google Drive placeholder files** — they're online-only (`blocks=0`); reading forces a full download. Use `fs::metadata` for size. (See `docs/HANDOFF.md` §3.3.)
 - Keep npm and Rust Tauri package versions on the same minor (a mismatch breaks `tauri dev`); prefer aligning npm to the pinned Rust crates over bumping the Rust crate.
+- **CI pins Rust 1.92.0** (`test.yml`, `release.yml`): Rust ≥ 1.100's new Cargo build-dir layout breaks `tauri-build` ≤ 2.8 sidecar copying (it replaces `target/debug/build/exiftool`, the `exiftool` crate's build dir). Don't switch back to `@stable` until tauri-build derives the target dir correctly.
 - App identifier: `dev.kazi.tasaveer`. Media extensions: `organize.rs::MEDIA_EXTENSIONS`.

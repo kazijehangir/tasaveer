@@ -38,7 +38,10 @@ jobs:
           node-version: 20
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        # Pinned: Rust >= 1.100's new Cargo build-dir layout (build/<pkg>/<hash>/out) breaks
+        # tauri-build <= 2.8, which derives target/debug from OUT_DIR and then tries to replace
+        # the `exiftool` crate's build dir with the exiftool sidecar. Unpin once tauri-build handles it.
+        uses: dtolnay/rust-toolchain@1.92.0
         with:
           targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
