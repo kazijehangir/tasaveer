@@ -45,6 +45,10 @@ jobs:
       - name: Install frontend dependencies
         run: npm install
 
+      - name: Stamp date-based version (YYYY-2025.M.D)
+        shell: bash
+        run: node scripts/set-version.mjs
+
 
 
       - name: Build and Publish Release

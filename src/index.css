@@ -300,7 +300,9 @@
   }
 
   .animate-fade-in {
-    animation: fadeIn 0.4s ease-out forwards;
+    /* No `forwards`: a retained transform would make this element the containing
+       block for position:fixed modals and push them off-screen on long pages. */
+    animation: fadeIn 0.4s ease-out;
   }
 
   @keyframes fadeIn {
